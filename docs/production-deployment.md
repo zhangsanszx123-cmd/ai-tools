@@ -9,16 +9,16 @@
 | GitHub 仓库 | zhangsanszx123-cmd/ai-tools |
 | 服务器 / 部署用户 | 43.143.85.207 / ubuntu |
 | 项目目录 | /opt/projects/ai-tools |
-| 当前访问地址 | http://43.143.85.207:8081（80 端口留给 free-video） |
+| 当前访问地址 | https://bot.ai-video.site |
 | OpenResty | 1Panel 管理，host 网络 |
 | 应用上游 | http://127.0.0.1:13000 |
 | PostgreSQL | 现有 18.7 实例，1panel-network 网络 |
 | 数据库内部地址 | postgresql:5432 |
 | 应用镜像 | ghcr.io/zhangsanszx123-cmd/ai-tools:sha256-内容ID |
 
-应用仅发布 `127.0.0.1:13000:3000`。腾讯云安全组和主机防火墙无需开放 13000 或 3000；网站使用 OpenResty 监听的 8081（腾讯云安全组需放行 TCP 8081；80/443 留给其他网站）。多个网站使用不同的本机端口与独立 Compose 项目。OpenResty 保持 host 网络，不再连接 bridge 网络或使用 `127.0.0.11` 解析应用。
+应用仅发布 `127.0.0.1:13000:3000`。腾讯云安全组和主机防火墙无需开放 13000 或 3000；当前通过域名 HTTPS 网站反向代理访问。多个网站使用不同的本机端口与独立 Compose 项目。OpenResty 保持 host 网络，不再连接 bridge 网络或使用 `127.0.0.11` 解析应用。
 
-当前没有域名，HTTP IP 模式用于公开页面预览。HTTP 不加密密码和会话；HTTPS 配置完成前不要通过公网输入真实用户或后台凭据。认证功能没有被禁用，也没有人为关闭数据库证书校验。
+生产认证 origin 为 `https://bot.ai-video.site`。Compose 显式设置 `BETTER_AUTH_URL`，覆盖 `deploy/runtime.env` 中可能遗留的旧 IP 地址，同时应用于用户端和后台认证，保留 Origin 安全校验。下方 IP/8081 初始化与代理示例保留用于历史环境参考，当前生产域名应使用 HTTPS 代理。
 
 ## 首次初始化
 
@@ -92,7 +92,7 @@ location / {
 | DATABASE_URL | 使用内部地址 postgresql:5432 的连接串，保留用户名、密码、数据库及 search_path 等选项 |
 | DB_TLS_IDENTITY | 当前为 43.143.85.207，匹配已有服务器证书中的 IP SAN |
 | BETTER_AUTH_SECRET | 用户端和管理端共用的稳定密钥，保留至少 32 字符 |
-| BETTER_AUTH_URL | 当前为 http://43.143.85.207:8081（必须带端口，否则登录会返回 INVALID_ORIGIN）；HTTPS 就绪后改成实际 HTTPS origin |
+| BETTER_AUTH_URL | 生产为 https://bot.ai-video.site，由 Compose 的 environment 显式设置，优先于 runtime.env；必须与浏览器 origin 一致，否则认证返回 INVALID_ORIGIN |
 
 密码特殊字符需要在数据库 URL 中编码。运行账号沿用正确的数据库与 schema，不因部署更改表结构或扩大数据库权限。项目实际存储使用 pg 与手写 SQL；虽然依赖 Drizzle ORM，但没有可自动执行的 drizzle-kit 迁移流程。
 
@@ -168,7 +168,7 @@ bash deploy/deploy.sh --local "$(cat deploy/previous-image)"
 ## 后续切换域名与 HTTPS
 
 1. 将域名 DNS 指向服务器，在 1Panel 绑定域名并配置受信任的 HTTPS 证书及 HTTPS 跳转。
-2. 编辑服务器 `deploy/runtime.env`，仅将 BETTER_AUTH_URL 改为实际 HTTPS origin，保留数据库配置和原 BETTER_AUTH_SECRET。
+2. 修改 `docker-compose.yml` 中的 `environment.BETTER_AUTH_URL` 为实际 HTTPS origin，并同步 `deploy/runtime.env` 和环境示例；Compose 的显式设置优先于环境文件，单改 runtime.env 不会生效。保留数据库配置和原 BETTER_AUTH_SECRET。
 3. 在服务器重建应用使运行变量生效：
 
 ```bash

@@ -11,6 +11,8 @@ services:
       - path: ./deploy/runtime.env
         format: raw
     environment:
+      # Must match the public HTTPS origin for both user and admin authentication.
+      BETTER_AUTH_URL: https://bot.ai-video.site
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
       PORT: '3000'
